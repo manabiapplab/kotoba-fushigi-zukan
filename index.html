@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ことばの ふしぎずかん</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    /* 小学2年生向けの読みやすい丸ゴシックフォントと横画面向けレイアウト補助 */
+    body {
+      font-family: 'Zen Maru Gothic', 'Inter', 'Hiragino Maru Gothic ProN', sans-serif;
+      background-color: #FFFBF2;
+      color: #2A2520;
+      overflow-x: hidden;
+    }
+
+    .word-card {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+
+    .word-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .word-card:active {
+      transform: translateY(1px);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#FFFBF2] text-[#2A2520] selection:bg-amber-200">
+  <!-- 横画面タブレット（16:9 / 16:10）を基準にした全体コンテナ -->
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-5 space-y-4">
+
+    <!-- ヘッダー：タイトル・あつめたことば・AIせってい -->
+    <header class="bg-[#FFFDF9] border-2 border-[#E7DAC0] rounded-3xl px-4 sm:px-6 py-3 sm:py-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-amber-300 to-orange-400 flex items-center justify-center text-2xl sm:text-3xl shadow-inner select-none" aria-hidden="true">
+          📘
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-[#2A2520]">
+            ことばの ふしぎずかん
+          </h1>
+          <p class="text-xs sm:text-sm font-bold text-[#6B5E4B]">
+            にた いみ・はんたい の いみを みつけよう（しょうがく 2ねんせい）
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- あつめたことばカウンター -->
+        <div class="bg-[#FFF4D6] border-2 border-amber-300 rounded-2xl px-3.5 py-2 flex items-center gap-2">
+          <span class="text-xl" aria-hidden="true">⭐</span>
+          <div class="leading-tight">
+            <div class="text-[11px] font-extrabold text-amber-800">あつめた ことば</div>
+            <div class="text-sm sm:text-base font-black text-amber-950">
+              <span id="collected-count">0</span> / <span id="recommended-total">0</span> こ
+            </div>
+          </div>
+        </div>
+
+        <!-- AI（Gemini）せっていボタン -->
+        <button
+          id="open-ai-modal-btn"
+          type="button"
+          class="h-12 px-3.5 sm:px-4 rounded-2xl bg-[#F4EDE0] hover:bg-amber-100 border-2 border-[#DFD0B5] text-[#4B3F2F] font-black text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer transition"
+        >
+          <span aria-hidden="true">🤖</span>
+          <span id="ai-status-label">AIせってい</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- メイン2カラム領域：左＝しらべる・おすすめ・あつめたリスト、右＝ことば・れいぶん・カード -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <!-- 左カラム（5列） -->
+      <section class="lg:col-span-5 space-y-4">
+        <!-- 入力・おすすめカード -->
+        <div class="bg-[#FFFDF9] border-2 border-[#E7DAC0] rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-base sm:text-lg font-black flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center text-base" aria-hidden="true">✏️</span>
+              <span>しらべたい ことば</span>
+            </h2>
+            <span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">
+              AI（Gemini）で しらべるよ
+            </span>
+          </div>
+
+          <form id="word-search-form" class="flex items-center gap-2">
+            <div class="relative flex-1">
+              <input
+                id="word-input"
+                type="text"
+                autocomplete="off"
+                placeholder="れい：うれしい、あける、きらい"
+                aria-label="しらべたい ことばを にゅうりょく"
+                class="w-full h-12 sm:h-14 pl-4 pr-10 rounded-2xl border-2 border-[#D8C7A8] bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-base sm:text-lg font-black text-[#2A2520]"
+              />
+              <button
+                id="clear-input-btn"
+                type="button"
+                aria-label="にゅうりょくを けす"
+                class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#EFE7D6] hover:bg-[#E2D5BC] text-[#5C5040] font-black text-sm cursor-pointer flex items-center justify-center"
+              >
+                ✕
+              </button>
+            </div>
+            <button
+              id="submit-word-btn"
+              type="submit"
+              class="h-12 sm:h-14 px-5 sm:px-6 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-white font-black text-base sm:text-lg shadow-[0_4px_0_#C2410C] active:translate-y-0.5 cursor-pointer transition shrink-0"
+            >
+              しらべる
+            </button>
+          </form>
+
+          <!-- おすすめことば -->
+          <div class="space-y-1.5 pt-1">
+            <div class="text-xs font-extrabold text-[#6B5E4B]">おすすめの ことば</div>
+            <div id="recommended-chips" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+
+        <!-- あつめたことばリスト -->
+        <div class="bg-[#FFFDF9] border-2 border-[#E7DAC0] rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-base sm:text-lg font-black flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-sky-100 text-sky-800 flex items-center justify-center text-base" aria-hidden="true">📒</span>
+              <span>あつめた ことばリスト</span>
+            </h2>
+            <button
+              id="reset-collected-btn"
+              type="button"
+              class="text-xs font-extrabold text-[#7A6B56] hover:text-rose-700 bg-[#F6EFE2] hover:bg-rose-50 border border-[#E2D4B7] px-3 py-1.5 rounded-full cursor-pointer transition"
+            >
+              リセット
+            </button>
+          </div>
+          <div id="collected-words-list" class="flex flex-wrap gap-2 min-h-[44px]"></div>
+        </div>
+      </section>
+
+      <!-- 右カラム（7列） -->
+      <section class="lg:col-span-7 space-y-4">
+        <!-- 調べていることば＆れいぶん表示 -->
+        <div class="bg-[#FFFDF9] border-2 border-[#E7DAC0] rounded-3xl p-4 sm:p-6 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-dashed border-[#ECE0C8] pb-4">
+            <div class="flex items-center gap-3.5">
+              <div
+                id="active-word-emoji"
+                class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#FFF4D6] border-2 border-amber-200 flex items-center justify-center text-3xl sm:text-4xl select-none"
+                aria-hidden="true"
+              >
+                😄
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span id="active-word-category" class="text-xs font-black px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                    ことば
+                  </span>
+                  <span id="active-word-source" class="text-xs font-bold text-[#7A6B56]">
+                    AI（Gemini）
+                  </span>
+                </div>
+                <h2 id="active-word-title" class="text-2xl sm:text-3xl font-black text-[#2A2520] mt-0.5">
+                  うれしい
+                </h2>
+              </div>
+            </div>
+          </div>
+
+          <!-- れいぶん表示ボックス -->
+          <div class="bg-amber-50/90 border-2 border-amber-200 rounded-2xl p-4 space-y-1.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs sm:text-sm font-black text-amber-900 flex items-center gap-1.5">
+                <span aria-hidden="true">💬</span>
+                <span id="example-label">れいぶん：「うれしい」</span>
+              </span>
+              <span class="text-[11px] font-bold text-amber-800">
+                カードを おすと れいぶんが かわるよ
+              </span>
+            </div>
+            <p id="example-sentence" class="text-base sm:text-xl font-black text-[#2A2520] leading-relaxed">
+              しらべているよ…
+            </p>
+          </div>
+        </div>
+
+        <!-- 2列カード：にた いみ / はんたい の いみ -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- にた いみ の ことば -->
+          <div class="bg-[#FFFDF9] border-2 border-emerald-200 rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-base font-black" aria-hidden="true">≒</span>
+              <h3 class="text-base sm:text-lg font-black text-emerald-950">
+                にた いみ の ことば
+              </h3>
+            </div>
+            <div id="similar-cards-container" class="space-y-2.5"></div>
+          </div>
+
+          <!-- はんたい の いみ の ことば -->
+          <div class="bg-[#FFFDF9] border-2 border-rose-200 rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-rose-100 text-rose-800 flex items-center justify-center text-base font-black" aria-hidden="true">⇄</span>
+              <h3 class="text-base sm:text-lg font-black text-rose-950">
+                はんたい の いみ の ことば
+              </h3>
+            </div>
+            <div id="opposite-cards-container" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 画面下部の通知バナー -->
+  <div
+    id="toast-banner"
+    role="status"
+    aria-live="polite"
+    class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#2A2520] text-white px-5 py-3 rounded-2xl shadow-xl text-sm sm:text-base font-black flex items-center gap-2 border-2 border-amber-300"
+  >
+    <span id="toast-icon" aria-hidden="true">✨</span>
+    <span id="toast-text"></span>
+  </div>
+
+  <!-- Gemini API キー設定モーダル -->
+  <div
+    id="ai-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="ai-modal-title"
+    class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
+  >
+    <div class="bg-[#FFFDF9] border-2 border-[#E2D4B7] rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 id="ai-modal-title" class="text-lg sm:text-xl font-black flex items-center gap-2">
+          <span aria-hidden="true">🤖</span>
+          <span>AI（Gemini）せってい</span>
+        </h2>
+        <button
+          id="close-ai-modal-btn"
+          type="button"
+          aria-label="とじる"
+          class="w-10 h-10 rounded-full bg-[#EFE7D6] hover:bg-[#E2D5BC] text-[#4A3F31] font-black cursor-pointer flex items-center justify-center"
+        >
+          ✕
+        </button>
+      </div>
+
+      <p class="text-xs sm:text-sm font-bold text-[#5C5040] leading-relaxed">
+        入力した ことばに あわせた「にた いみ の ことば」と「はんたい の いみ の ことば」を AI（Gemini）で さがします。
+      </p>
+
+      <div class="space-y-1.5">
+        <label for="ai-key-input" class="block text-xs sm:text-sm font-black">
+          Gemini API キー（ひつよう）
+        </label>
+        <input
+          id="ai-key-input"
+          type="password"
+          autocomplete="off"
+          placeholder="AIza... を にゅうりょく"
+          class="w-full h-12 px-3.5 rounded-2xl border-2 border-[#D5C5A8] bg-white focus:border-amber-500 outline-none text-sm font-bold"
+        />
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button
+          id="clear-ai-key-btn"
+          type="button"
+          class="px-4 h-11 rounded-2xl bg-[#F5EFE2] hover:bg-[#E9DFCA] text-[#5C5040] font-black text-xs sm:text-sm cursor-pointer"
+        >
+          キーを けす
+        </button>
+        <button
+          id="save-ai-key-btn"
+          type="button"
+          class="px-5 h-11 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 text-white font-black text-xs sm:text-sm shadow-[0_3px_0_#C2410C] cursor-pointer"
+        >
+          ほぞんする
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    // -------------------------------------------------------------------------
+    // 定数とストレージキー（すべて1か所のみで定義）
+    // -------------------------------------------------------------------------
+    const STORAGE_KEY_API = 'kotoba_zukan_gemini_key_v2';
+    const STORAGE_KEY_COLLECTED = 'kotoba_zukan_collected_v2';
+
+    const RECOMMENDED_WORDS = [
+      'うれしい', 'おおきい', 'はやい', 'やさしい', 'きれい',
+      'きらい', 'しめる', 'あける', 'いく', 'くる',
+      'わらう', 'なく', 'つよい', 'よわい', 'おもい',
+      'かるい', 'きたない', 'やすい', 'たかい', 'ふるい',
+      'あたらしい', 'くらい', 'あかるい', 'むずかしい', 'あつい', 'さむい'
+    ];
+
+    const appState = {
+      currentWord: '',
+      collectedWords: [],
+      wordCache: new Map(),
+      toastTimer: null
+    };
+
+    // -------------------------------------------------------------------------
+    // 文字列・単語整形ヘルパー
+    // -------------------------------------------------------------------------
+    function escapeHtml(text) {
+      return String(text ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // -------------------------------------------------------------------------
+    // ストレージ・通知・UI状態ヘルパー
+    // -------------------------------------------------------------------------
+    function getGeminiApiKey() {
+      try {
+        return localStorage.getItem(STORAGE_KEY_API) || '';
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function setGeminiApiKey(key) {
+      try {
+        const trimmed = String(key ?? '').trim();
+        if (trimmed) {
+          localStorage.setItem(STORAGE_KEY_API, trimmed);
+        } else {
+          localStorage.removeItem(STORAGE_KEY_API);
+        }
+      } catch (_) {
+        // ストレージ制限時は無視
+      }
+      updateAiStatusLabel();
+    }
+
+    function updateAiStatusLabel() {
+      const labelEl = document.getElementById('ai-status-label');
+      if (!labelEl) return;
+      labelEl.textContent = getGeminiApiKey() ? 'AIせってい済' : 'AIせってい';
+    }
+
+    function loadCollectedWords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_COLLECTED);
+        const parsed = raw ? JSON.parse(raw) : [];
+        appState.collectedWords = Array.isArray(parsed)
+          ? parsed.map((w) => normalizeWord(w)).filter(Boolean)
+          : [];
+      } catch (_) {
+        appState.collectedWords = [];
+      }
+    }
+
+    function saveCollectedWords() {
+      try {
+        localStorage.setItem(STORAGE_KEY_COLLECTED, JSON.stringify(appState.collectedWords));
+      } catch (_) {
+        // ストレージ制限時は無視
+      }
+    }
+
+    function addCollectedWord(word) {
+      const clean = normalizeWord(word);
+      if (!clean) return;
+      if (!appState.collectedWords.includes(clean)) {
+        appState.collectedWords.push(clean);
+        saveCollectedWords();
+      }
+    }
+
+    function showToast(message, icon) {
+      const banner = document.getElementById('toast-banner');
+      const textEl = document.getElementById('toast-text');
+      const iconEl = document.getElementById('toast-icon');
+      if (!banner || !textEl) return;
+
+      textEl.textContent = message;
+      if (iconEl && icon) {
+        iconEl.textContent = icon;
+      }
+      banner.classList.remove('hidden');
+
+      if (appState.toastTimer) {
+        clearTimeout(appState.toastTimer);
+      }
+      appState.toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 2400);
+    }
+
+    function syncClearButton() {
+      const inputEl = document.getElementById('word-input');
+      const clearBtn = document.getElementById('clear-input-btn');
+      if (!inputEl || !clearBtn) return;
+      if (inputEl.value.trim().length > 0) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+    }
+
+    function setLoadingView(word) {
+      appState.currentWord = word;
+      const submitBtn = document.getElementById('submit-word-btn');
+      const inputEl = document.getElementById('word-input');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'さがし中…';
+      }
+      if (inputEl) {
+        inputEl.value = word;
+        syncClearButton();
+      }
+
+      const emojiEl = document.getElementById('active-word-emoji');
+      const catEl = document.getElementById('active-word-category');
+      const srcEl = document.getElementById('active-word-source');
+      const titleEl = document.getElementById('active-word-title');
+      const exLabelEl = document.getElementById('example-label');
+      const exSentEl = document.getElementById('example-sentence');
+      const simEl = document.getElementById('similar-cards-container');
+      const oppEl = document.getElementById('opposite-cards-container');
+
+      if (emojiEl) emojiEl.textContent = '🔎';
+      if (catEl) catEl.textContent = 'しらべ中';
+      if (srcEl) srcEl.textContent = 'AI（Gemini）';
+      if (titleEl) titleEl.textContent = word;
+      if (exLabelEl) exLabelEl.textContent = 'れいぶん：「' + word + '」';
+      if (exSentEl) exSentEl.textContent = '「' + word + '」の にた ことばと はんたい の ことばを さがしているよ…';
+
+      const loadingCardHtml =
+        '<div class="rounded-2xl border-2 border-dashed border-[#DFD2B8] bg-[#FAF5EA] p-4 text-center text-sm font-bold text-[#7A6B56]">さがし中…</div>';
+      if (simEl) simEl.innerHTML = loadingCardHtml;
+      if (oppEl) oppEl.innerHTML = loadingCardHtml;
+    }
+
+    function clearLoadingView() {
+      const submitBtn = document.getElementById('submit-word-btn');
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'しらべる';
+      }
+    }
+
+    function setExampleDisplay(labelText, sentenceText) {
+      const labelEl = document.getElementById('example-label');
+      const sentEl = document.getElementById('example-sentence');
+      if (labelEl) labelEl.textContent = labelText;
+      if (sentEl) sentEl.textContent = sentenceText;
+    }
+
+    function renderCardGroup(containerId, items, theme) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      if (!Array.isArray(items) || items.length === 0) {
+        container.innerHTML =
+          '<div class="rounded-2xl border-2 border-dashed border-[#E5D9C3] bg-[#FAF6EE] p-4 text-center text-xs sm:text-sm font-bold text-[#7A6B56]">まだ ことばが みつからなかったよ</div>';
+        return;
+      }
+
+      const isSimilar = theme === 'similar';
+      const borderClass = isSimilar
+        ? 'border-emerald-200 hover:border-emerald-400 bg-emerald-50/50'
+        : 'border-rose-200 hover:border-rose-400 bg-rose-50/50';
+      const badgeClass = isSimilar
+        ? 'bg-emerald-100 text-emerald-900'
+        : 'bg-rose-100 text-rose-900';
+      const prefix = isSimilar ? 'れいぶん（にた いみ）：' : 'れいぶん（はんたい）：';
+
+      container.innerHTML = '';
+      items.forEach((item) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className =
+          'word-card w-full text-left rounded-2xl border-2 ' +
+          borderClass +
+          ' p-3.5 sm:p-4 cursor-pointer flex items-center justify-between gap-2';
+        btn.innerHTML =
+          '<span class="text-lg sm:text-xl font-black text-[#2A2520]">' +
+          escapeHtml(item.word) +
+          '</span>' +
+          '<span class="text-xs font-extrabold px-2.5 py-1 rounded-full ' +
+          badgeClass +
+          ' shrink-0">' +
+          escapeHtml(item.badge) +
+          '</span>';
+
+        btn.addEventListener('click', () => {
+          setExampleDisplay(prefix + '「' + item.word + '」', item.example);
+        });
+
+        container.appendChild(btn);
+      });
+    }
+
+    function renderWordResult(data) {
+      appState.currentWord = data.word;
+
+      const inputEl = document.getElementById('word-input');
+      if (inputEl) {
+        inputEl.value = data.word;
+        syncClearButton();
+      }
+
+      const emojiEl = document.getElementById('active-word-emoji');
+      const catEl = document.getElementById('active-word-category');
+      const srcEl = document.getElementById('active-word-source');
+      const titleEl = document.getElementById('active-word-title');
+
+      if (emojiEl) emojiEl.textContent = data.emoji || '✨';
+      if (catEl) catEl.textContent = data.category || 'ことば';
+      if (srcEl) srcEl.textContent = data.sourceLabel || 'AI（Gemini）';
+      if (titleEl) titleEl.textContent = data.word;
+
+      setExampleDisplay('れいぶん：「' + data.word + '」', data.baseExample);
+      renderCardGroup('similar-cards-container', data.similar, 'similar');
+      renderCardGroup('opposite-cards-container', data.opposite, 'opposite');
+    }
+
+    function renderRecommendedChips() {
+      const container = document.getElementById('recommended-chips');
+      const totalEl = document.getElementById('recommended-total');
+      if (totalEl) {
+        totalEl.textContent = String(RECOMMENDED_WORDS.length);
+      }
+      if (!container) return;
+
+      container.innerHTML = '';
+      RECOMMENDED_WORDS.forEach((word) => {
+        const isCurrent = appState.currentWord === word;
+        const isCollected = appState.collectedWords.includes(word);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className =
+          'px-3 py-1.5 rounded-full text-xs sm:text-sm font-black border-2 cursor-pointer transition ' +
+          (isCurrent
+            ? 'bg-amber-400 border-amber-500 text-[#2A2520]'
+            : isCollected
+              ? 'bg-amber-50 border-amber-300 text-[#2A2520] hover:bg-amber-100'
+              : 'bg-[#FAF5EA] border-[#E4D6BC] text-[#4B3F2F] hover:bg-amber-50');
+        btn.textContent = (isCollected ? '★ ' : '') + word;
+        btn.addEventListener('click', () => {
+          lookupWordWithApi(word);
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function renderCollectedWords() {
+      const container = document.getElementById('collected-words-list');
+      const countEl = document.getElementById('collected-count');
+      if (countEl) {
+        countEl.textContent = String(appState.collectedWords.length);
+      }
+      if (!container) return;
+
+      if (appState.collectedWords.length === 0) {
+        container.innerHTML =
+          '<span class="text-xs sm:text-sm font-bold text-[#7A6B56]">しらべた ことばが ここに たまるよ！</span>';
+        return;
+      }
+
+      container.innerHTML = '';
+      appState.collectedWords.forEach((word) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className =
+          'px-3 py-1.5 rounded-full text-xs sm:text-sm font-black bg-[#FFF4D6] hover:bg-amber-200 border-2 border-amber-300 text-[#2A2520] cursor-pointer transition';
+        btn.textContent = '★ ' + word;
+        btn.addEventListener('click', () => {
+          lookupWordWithApi(word);
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function normalizeWord(raw) {
+      return String(raw ?? '')
+        .trim()
+        .replace(/^[「『（(・\s]+|[」』）)。、！!？?\s]+$/g, '')
+        .replace(/\s+/g, '');
+    }
+
+    // 活用形や「〜のぎゃく」などを取り除き、独立した別の単語として扱えるか検証する
+    function sanitizeStandaloneWord(rawCandidate, inputWord) {
+      let candidate = String(rawCandidate ?? '').trim();
+      candidate = candidate.replace(/^[「『（(・\s]+|[」』）)。、！!？?\s]+$/g, '');
+      candidate = candidate.replace(/(のぎゃく|のはんたい|のにたことば|のるいぎご|のたいぎご|じゃない|ではない)$/g, '');
+      candidate = candidate.trim();
+
+      if (!candidate || candidate === inputWord) {
+        return '';
+      }
+      // 文や長い句を避け、単語として自然な長さに絞る
+      if (candidate.length > 10 || /[。、！？!?]/.test(candidate)) {
+        return '';
+      }
+      return candidate;
+    }
+
+    // -------------------------------------------------------------------------
+    // Gemini API 呼び出し（キャッシュ・タイムアウト・指数バックオフ付き）
+    // -------------------------------------------------------------------------
+    async function requestGeminiWithBackoff(url, payload, maxRetries) {
+      const retries = typeof maxRetries === 'number' ? maxRetries : 1;
+      let waitMs = 500;
+
+      for (let attempt = 0; attempt <= retries; attempt++) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: controller.signal
+          });
+          clearTimeout(timeoutId);
+
+          if (res.ok) {
+            return res;
+          }
+
+          if ((res.status === 429 || res.status >= 500) && attempt < retries) {
+            await new Promise((r) => setTimeout(r, waitMs));
+            waitMs *= 2;
+            continue;
+          }
+
+          throw new Error('API status ' + res.status);
+        } catch (err) {
+          clearTimeout(timeoutId);
+          if (attempt < retries) {
+            await new Promise((r) => setTimeout(r, waitMs));
+            waitMs *= 2;
+            continue;
+          }
+          throw err;
+        }
+      }
+
+      throw new Error('Retry failed');
+    }
+
+    async function fetchWordFromGemini(word) {
+      const apiKey = getGeminiApiKey();
+      const endpoint =
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=' +
+        encodeURIComponent(apiKey);
+
+      const systemInstruction = [
+        'あなたは小学2年生向けのやさしい国語先生です。',
+        '入力語に対し、正しい「にた いみ の ことば（2こ）」「はんたい の いみ の ことば（2こ）」「れいぶん」を短くわかりやすく出力してください。',
+        '活用形や「〜のぎゃく」は使わず、かならず独立した別の単語にしてください。'
+      ].join('\n');
+
+      const payload = {
+        contents: [{ parts: [{ text: 'ことば：「' + word + '」' }] }],
+        systemInstruction: {
+          parts: [{ text: systemInstruction }]
+        },
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              emoji: { type: 'STRING' },
+              category: { type: 'STRING' },
+              baseExample: { type: 'STRING' },
+              similar: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    word: { type: 'STRING' },
+                    badge: { type: 'STRING' },
+                    example: { type: 'STRING' }
+                  },
+                  required: ['word', 'badge', 'example']
+                }
+              },
+              opposite: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    word: { type: 'STRING' },
+                    badge: { type: 'STRING' },
+                    example: { type: 'STRING' }
+                  },
+                  required: ['word', 'badge', 'example']
+                }
+              }
+            },
+            required: ['emoji', 'category', 'baseExample', 'similar', 'opposite']
+          }
+        }
+      };
+
+      const response = await requestGeminiWithBackoff(endpoint, payload, 1);
+      const json = await response.json();
+
+      const rawJsonText =
+        json &&
+        json.candidates &&
+        json.candidates[0] &&
+        json.candidates[0].content &&
+        json.candidates[0].content.parts &&
+        json.candidates[0].content.parts[0] &&
+        json.candidates[0].content.parts[0].text;
+
+      if (!rawJsonText) {
+        throw new Error('No content in Gemini response');
+      }
+
+      const parsed = JSON.parse(rawJsonText);
+
+      const normalizeCardList = (list, defaultBadge, makeDefaultExample) => {
+        if (!Array.isArray(list)) return [];
+        const out = [];
+        for (const entry of list) {
+          const cleanWord = sanitizeStandaloneWord(entry && entry.word, word);
+          if (!cleanWord) continue;
+          if (out.some((x) => x.word === cleanWord)) continue;
+
+          const badge = String((entry && entry.badge) || defaultBadge).trim().slice(0, 12) || defaultBadge;
+          const example = String((entry && entry.example) || makeDefaultExample(cleanWord)).trim();
+          out.push({
+            word: cleanWord,
+            badge: badge,
+            example: example
+          });
+          if (out.length >= 2) break;
+        }
+        return out;
+      };
+
+      return {
+        word: word,
+        emoji: String(parsed.emoji || '✨').slice(0, 4),
+        category: String(parsed.category || 'ことば').trim(),
+        sourceLabel: 'AI（Gemini）',
+        baseExample: String(parsed.baseExample || ('「' + word + '」を つかって ぶんを つくってみよう。')).trim(),
+        similar: normalizeCardList(
+          parsed.similar,
+          'にている',
+          (w) => '「' + w + '」を つかって ぶんを つくってみよう。'
+        ),
+        opposite: normalizeCardList(
+          parsed.opposite,
+          'はんたい',
+          (w) => '「' + w + '」と 「' + word + '」を くらべて みよう。'
+        )
+      };
+    }
+
+    async function lookupWordWithApi(rawInput) {
+      const cleaned = normalizeWord(rawInput);
+      if (!cleaned) {
+        showToast('しらべたい ことばを いれてね', '✏️');
+        return;
+      }
+
+      if (appState.wordCache.has(cleaned)) {
+        const cached = appState.wordCache.get(cleaned);
+        renderWordResult(cached);
+        addCollectedWord(cached.word);
+        renderCollectedWords();
+        renderRecommendedChips();
+        return;
+      }
+
+      setLoadingView(cleaned);
+      renderRecommendedChips();
+
+      try {
+        const resultData = await fetchWordFromGemini(cleaned);
+        appState.wordCache.set(cleaned, resultData);
+        renderWordResult(resultData);
+        addCollectedWord(resultData.word);
+        renderCollectedWords();
+        renderRecommendedChips();
+      } catch (_) {
+        renderWordResult({
+          word: cleaned,
+          emoji: '🤔',
+          category: 'つうしん エラー',
+          sourceLabel: 'AIに つながらなかったよ',
+          baseExample: 'いま AIと つながらなかったよ。すこし まってから もういちど 「しらべる」を おしてみてね。',
+          similar: [],
+          opposite: []
+        });
+        showToast('AIと つながらなかったよ。もういちど ためしてね', '⚠️');
+      } finally {
+        clearLoadingView();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // イベント登録・初期起動
+    // -------------------------------------------------------------------------
+    function bindEvents() {
+      const form = document.getElementById('word-search-form');
+      const inputEl = document.getElementById('word-input');
+      const clearBtn = document.getElementById('clear-input-btn');
+      const resetBtn = document.getElementById('reset-collected-btn');
+
+      if (form && inputEl) {
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          lookupWordWithApi(inputEl.value);
+        });
+      }
+
+      if (inputEl) {
+        inputEl.addEventListener('input', syncClearButton);
+      }
+
+      if (clearBtn && inputEl) {
+        clearBtn.addEventListener('click', () => {
+          inputEl.value = '';
+          syncClearButton();
+          inputEl.focus();
+        });
+      }
+
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+          appState.collectedWords = [];
+          saveCollectedWords();
+          renderCollectedWords();
+          showToast('あつめた ことばを リセットしたよ', '🌱');
+        });
+      }
+
+      const openModalBtn = document.getElementById('open-ai-modal-btn');
+      const closeModalBtn = document.getElementById('close-ai-modal-btn');
+      const modalEl = document.getElementById('ai-modal');
+      const keyInputEl = document.getElementById('ai-key-input');
+      const saveKeyBtn = document.getElementById('save-ai-key-btn');
+      const clearKeyBtn = document.getElementById('clear-ai-key-btn');
+
+      const closeModal = () => {
+        if (modalEl) modalEl.classList.add('hidden');
+      };
+
+      if (openModalBtn && modalEl && keyInputEl) {
+        openModalBtn.addEventListener('click', () => {
+          keyInputEl.value = getGeminiApiKey();
+          modalEl.classList.remove('hidden');
+          keyInputEl.focus();
+        });
+      }
+
+      if (closeModalBtn) {
+        closeModalBtn.addEventListener('click', closeModal);
+      }
+
+      if (modalEl) {
+        modalEl.addEventListener('click', (e) => {
+          if (e.target === modalEl) closeModal();
+        });
+      }
+
+      if (saveKeyBtn && keyInputEl) {
+        saveKeyBtn.addEventListener('click', () => {
+          setGeminiApiKey(keyInputEl.value);
+          closeModal();
+          showToast(getGeminiApiKey() ? 'AIせっていを ほぞんしたよ！' : 'AIキーを なしに したよ', '🤖');
+        });
+      }
+
+      if (clearKeyBtn && keyInputEl) {
+        clearKeyBtn.addEventListener('click', () => {
+          keyInputEl.value = '';
+          setGeminiApiKey('');
+          showToast('AIキーを けしたよ', '🌱');
+        });
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadCollectedWords();
+      updateAiStatusLabel();
+      renderRecommendedChips();
+      renderCollectedWords();
+      bindEvents();
+      lookupWordWithApi('うれしい');
+    });
+  </script>
+</body>
+</html>
